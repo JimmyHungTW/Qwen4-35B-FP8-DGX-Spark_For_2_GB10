@@ -215,12 +215,49 @@ Built-in support for **`sliderforthewin/Looped-Qwen4-35B-A3B`** (`~23 MB` BF16 s
 
 ---
 
+## Multi-Node TP=2 over ConnectX-7 RoCE
+
+This recipe also supports 2-node Tensor Parallelism (`--tp 2`) across two DGX Sparks (Rank 0 + Rank 1) over ConnectX-7 RoCE v2 without duplicating the full checkpoint on Rank 1:
+
+- **RoCE Container Image (`Dockerfile.roce`)**: Layers `libibverbs1`, `ibverbs-providers`, and `librdmacm1` onto `tensorfold:source`, paired with the `SharedKey` CUDA Graph fix in `TensorFold/zig/src/families/flashnext/cuda_prompt_windows.zig` (removing a stale `reads == .none` guard that blocked `SharedKey` graph capture when `Seq.untaught = false`).
+- **Hybrid NVMe + NFSv4.2 Storage**: Rank 1 keeps only the 11 n-gram / PLE embedding shards (`model-00001..00011-of-00033.safetensors`, ~19.6 GiB) on local NVMe for fast random lookups, and mounts the remaining shards (`model-00012..00033`) + metadata read-only over ConnectX-7 NFSv4.2 from Rank 0 (`TP2_WORKER_NFS_VOL`). Both ranks pre-warm the n-gram tables into page cache (`TF_FLASHNEXT_TABLE_WARM=1`, `TF_FLASHNEXT_PLE_IO=mmap`) so decode passes do not stall on NVMe random reads.
+- **Launch & Stop (`start-tp2.sh` / `stop-tp2.sh`)**: Defaults to 16-way concurrency (`TP2_PARALLEL=16`), synchronizes `TENSORFOLD_CHECKPOINT_SHA256`, shared `rank.key`, `/dev/infiniband`, and 4-channel NCCL over dual CX7 rails (`rocep1s0f1,roceP2p1s0f1`, GID index `3`). Uses built-in MTP + `--vision` on TP=2 (external DFlash2 `--drafter` remains single-GPU only via `start.sh`).
+
+```bash
+# 1. Build tensorfold:source-roce and sync to the worker node
+docker build -f Dockerfile.roce -t tensorfold:source-roce .
+docker save tensorfold:source-roce | ssh <worker-host> docker load
+
+# 2. Stage Rank 0 real-file hardlink export (non-symlink), shared rank.key,
+#    worker local PLE shards (model-00001..00011), and worker NFS volume qwen4-tp2-nfs
+
+# 3. Preflight / launch / stop TP=2
+DRY_RUN=1 ./start-tp2.sh
+./start-tp2.sh
+./stop-tp2.sh
+```
+
+### Measured TP=2 Decode Throughput (`Cyber-Frost-35B-FP8`, 2× DGX Spark RoCE)
+
+| Configuration / Concurrency | Baseline TP=2 (64ch NCCL, Cold PLE, Eager) | Tuned TP=2 (`SharedKey` Graph + 4ch NCCL + Dual-Node Warm PLE) | Gain |
+|---|---:|---:|---:|
+| **Single-stream (400 tok)** | 85.8 tok/s *(66–82% GPU)* | **108.4 tok/s** *(84–93% Rank 0 GPU)* | **+26.4%** |
+| **Conc ×1 (256 tok)** | 85.0 tok/s | **102.6 tok/s** | **+20.7%** |
+| **Conc ×4 (256 tok/str)** | 189.7 agg *(49.2/str, 9.2K NVMe IOs)* | **254.0 agg** *(65.1/str, 1 NVMe IO)* | **+33.9%** |
+| **Conc ×8 (256 tok/str)** | 343.5 agg *(44.3/str)* | **367.5 agg** *(48.1/str)* | **+7.0%** |
+| **Conc ×16 (128 tok/str)** | — *(was 8-lane cap)* | **401.6 agg** *(26.8/str, 90–94% GPU)* | **16-way OK** |
+
+---
+
 ## Repository Structure
 
 ```text
 .
-├── start.sh                   # Launch / restart containerized TensorFold server
-├── stop.sh                    # Stop and remove running container
+├── start.sh                   # Launch / restart single-GPU TensorFold server
+├── stop.sh                    # Stop and remove single-GPU container
+├── start-tp2.sh               # Launch / restart TP=2 server across 2x DGX Spark over RoCE
+├── stop-tp2.sh                # Stop and remove TP=2 containers on both nodes
+├── Dockerfile.roce            # Layers libibverbs/librdmacm onto tensorfold:source for RoCE TP=2
 ├── LICENSE                    # Apache License 2.0
 ├── scripts/
 │   ├── config.sh              # Default runtime flags & environment overrides
@@ -242,6 +279,7 @@ Built-in support for **`sliderforthewin/Looped-Qwen4-35B-A3B`** (`~23 MB` BF16 s
 - **[Looped-Qwen4-35B-A3B](https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B)** by **Jason Titus** (`sliderforthewin`) — for the Open-Channel v4 pure-recurrence looped-depth adapter (MIT).
 - **[keys-TF-Qwen4-35B-NVFP4-DFlash2-DGX-Spark](https://github.com/drowzeys/keys-TF-Qwen4-35B-NVFP4-DFlash2-DGX-Spark)** by **drowzeys** (Apache-2.0) & **[RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)** by **RadixArk** — for the TensorFold DFlash2 FlashNext adaptation patches and DFlash2 drafter weights.
 - **MiaAI-Lab** — DGX Spark (`sm_121`) CUDA kernel optimizations, serving recipes, benchmarks, and quality verification suite.
+- **Gemini Neon** — TP=2 ConnectX-7 RoCE launcher, dual-node hybrid PLE staging, and `SharedKey` CUDA Graph fix.
 - **Upstream Inference Community** — kernel design inspiration from [vLLM](https://github.com/vllm-project/vllm), [FlashInfer](https://github.com/flashinfer-ai/flashinfer), and [ExLlamaV3](https://github.com/turboderp-org/exllamav3), as well as the third-party components listed in `TensorFold/LICENSES/`.
 
 ---

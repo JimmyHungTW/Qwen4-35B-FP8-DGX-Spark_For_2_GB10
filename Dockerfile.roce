@@ -1,0 +1,7 @@
+FROM tensorfold:source
+USER root
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      libibverbs1 ibverbs-providers librdmacm1 && \
+    rm -rf /var/lib/apt/lists/*
+USER ubuntu

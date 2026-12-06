@@ -41,9 +41,16 @@ if [[ "${VISION:-1}" == 1 ]]; then SERVE_ARGS+=(--vision --vision-max-images "$V
 API_HOST="$HOST"; [[ "$HOST" == 0.0.0.0 || "$HOST" == "::" ]] && API_HOST=127.0.0.1
 URL="http://$API_HOST:$PORT"
 
+# With TENSORFOLD_API_KEY set the engine 401s every non-public route, including /v1/models,
+# so the readiness probes below must authenticate (the first key of the comma-separated list).
+AUTH_HDR=()
+if [[ -n "${TENSORFOLD_API_KEY:-}" ]]; then
+  AUTH_HDR=(-H "Authorization: Bearer ${TENSORFOLD_API_KEY%%,*}")
+fi
+
 running() { [[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" == true ]]; }
 served_name() {
-  curl -s --max-time 5 "$URL/v1/models" 2>/dev/null |
+  curl -s --max-time 5 "${AUTH_HDR[@]}" "$URL/v1/models" 2>/dev/null |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null
 }
 
@@ -166,6 +173,11 @@ DOCKER_CMD=(
   -e "TF_FLASHNEXT_CHUNK=$CHUNK"
   -e "TENSORFOLD_PREFILL_SHARE=$PREFILL_SHARE"
 )
+# Bearer auth for /v1/*: the engine reads TENSORFOLD_API_KEY from the environment (never from
+# the command line). The recipe omits it, so forward it whenever the operator sets one.
+if [[ -n "${TENSORFOLD_API_KEY:-}" ]]; then
+  DOCKER_CMD+=(-e "TENSORFOLD_API_KEY=$TENSORFOLD_API_KEY")
+fi
 if [[ -n "${PREFILL_BUDGET:-}" ]]; then
   DOCKER_CMD+=(-e "TENSORFOLD_PREFILL_BUDGET=$PREFILL_BUDGET")
 fi
@@ -249,7 +261,7 @@ log "Starting $CONTAINER_NAME ($MODEL_ID) on $HOST:$PORT..."
 
 log "Waiting for $URL/v1/models (timeout ${WAIT_TIMEOUT}s)..."
 deadline=$((SECONDS + WAIT_TIMEOUT))
-until curl -sf --max-time 3 "$URL/v1/models" >/dev/null 2>&1; do
+until curl -sf --max-time 3 "${AUTH_HDR[@]}" "$URL/v1/models" >/dev/null 2>&1; do
   if ! running; then
     docker logs --tail 40 "$CONTAINER_NAME" >&2 || true
     die "$CONTAINER_NAME exited unexpectedly"
