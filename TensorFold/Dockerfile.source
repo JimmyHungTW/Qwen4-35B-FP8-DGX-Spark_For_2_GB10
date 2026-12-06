@@ -1,0 +1,28 @@
+FROM nvidia/cuda:13.0.2-devel-ubuntu24.04 AS build
+ARG ZIG_VERSION=0.17.0
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl xz-utils git build-essential \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-aarch64-linux-${ZIG_VERSION}.tar.xz" && \
+    mkdir -p /opt/zig && tar -xJf /tmp/zig.tar.xz -C /opt/zig --strip-components=1 && rm /tmp/zig.tar.xz && \
+    /opt/zig/zig version
+
+WORKDIR /tensorfold
+COPY . /tensorfold
+RUN /opt/zig/zig build -Dnvcc=/usr/local/cuda/bin/nvcc -Doptimize=fast --prefix /opt/tensorfold native
+
+FROM nvidia/cuda:13.0.2-base-ubuntu24.04
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates libcublas-13-0 libnccl2 libturbojpeg libwebp7 libwebpdecoder3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o ubuntu -g ubuntu /huggingface
+COPY --from=build /opt/tensorfold /opt/tensorfold
+ENV PATH=/opt/tensorfold/native/bin:$PATH \
+    HF_HOME=/huggingface \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    TENSORFOLD_LIBTURBOJPEG=/lib/aarch64-linux-gnu/libturbojpeg.so.0 \
+    TENSORFOLD_LIBWEBP=/lib/aarch64-linux-gnu/libwebpdecoder.so.3
+USER ubuntu
+EXPOSE 8080
+ENTRYPOINT ["tensorfold-native"]
+CMD ["--version"]
