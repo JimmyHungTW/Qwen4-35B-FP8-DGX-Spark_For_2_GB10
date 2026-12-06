@@ -114,7 +114,7 @@ fi
 
 # DFlash2 external drafter is single-GPU only and incompatible with TF_FLASHNEXT_DECODE_GRAPH=1.
 USE_DFLASH=0
-if [[ "${DFLASH:-1}" == "1" ]] || [[ -n "${DFLASH_DIR:-}" ]]; then
+if [[ "${DFLASH:-1}" == "1" ]]; then
   IS_TP=0
   for (( i=0; i<${#USER_ARGS[@]}; i++ )); do
     if [[ "${USER_ARGS[$i]}" == "--tp" ]] && (( i + 1 < ${#USER_ARGS[@]} )) && [[ "${USER_ARGS[$((i+1))]}" != "1" ]]; then
