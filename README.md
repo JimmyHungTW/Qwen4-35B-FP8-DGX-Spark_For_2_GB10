@@ -3,7 +3,7 @@
 <p align="center">
   <sub>by <a href="https://x.com/MiaAI_lab">Mia's AI Lab</a></sub>
   <br>
-  <sub><b>Recipe v1</b> · 2026-12-06</sub>
+  <sub><b>Recipe v1.1</b> · 2026-12-06</sub>
   <br><br>
   <a href="https://github.com/sponsors/MiaAI-Lab" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:0 8px;vertical-align:middle;"><img src="https://img.shields.io/badge/Sponsor%20me%20on%20GitHub-181717?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor me on GitHub" height="28" style="height:28px;width:auto;vertical-align:middle;border:0;" /></a>
   <a href="https://x.com/MiaAI_lab" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:0 8px;vertical-align:middle;"><img src="https://img.shields.io/badge/Follow%20me%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow Mia on X" height="28" style="height:28px;width:auto;vertical-align:middle;border:0;" /></a>
@@ -45,6 +45,8 @@ Measured on **1× NVIDIA DGX Spark (GB10 `sm_121`)** via SparkDash — `Qwen4-35
 | **×4** | **155.1 tok/s** *(41.0/str)* | 222 ms | 146.2 tok/s *(39.6/str)* | 234 ms |
 | **×8** | **231.4 tok/s** *(32.2/str)* | 397 ms | 190.1 tok/s *(27.9/str)* | 424 ms |
 | **×16** | — | — | **233.2 tok/s** *(15.5/str)* | 812 ms |
+
+<sub>*Note: Speculative decode throughput scales with draft acceptance rate and varies with prompt entropy — high-entropy creative/open-ended chat typically runs ~55–65 tok/s, while structured prose and code reach ~75–86+ tok/s. On low-acceptance prompts or high concurrency (`×8`), built-in MTP (`DFLASH=0`) can outperform DFlash2 because MTP uses CUDA decode graphs (`DECODE_GRAPH=1`), whereas DFlash2 disables decode graphs (`DECODE_GRAPH=0`).*</sub>
 
 ### Decode Throughput — Code (`MTP` vs. Opt-In `DFlash2`)
 
