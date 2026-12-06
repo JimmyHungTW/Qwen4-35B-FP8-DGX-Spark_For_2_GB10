@@ -68,10 +68,12 @@ pub const Gdn = struct {
         try g.wy3_prep.allowDynamicShared(gdn_wy3_prep_smem);
         try g.wy3_recur.allowDynamicShared(gdn_wy3_recur_smem);
         try g.wy3_out.allowDynamicShared(gdn_wy3_out_smem);
-        if (m.function("fn_gdn_wy3_recur" ++ suffix ++ "_c2")) |f| {
-            try f.allowDynamicShared(36864);
-            g.wy3_recur_c2 = f;
-        } else |_| {}
+        if (comptime std.mem.eql(u8, suffix, "_h4")) {
+            if (m.function("fn_gdn_wy3_recur" ++ suffix ++ "_c2")) |f| {
+                try f.allowDynamicShared(36864);
+                g.wy3_recur_c2 = f;
+            } else |_| {}
+        }
         if (comptime std.mem.eql(u8, suffix, "")) {
             g.norm_bf16_shift = m.function("fn_gdn_norm_bf16_shift") catch null;
         }

@@ -46,6 +46,8 @@ Measured on **1× NVIDIA DGX Spark (GB10 `sm_121`)** via SparkDash — `Qwen4-35
 | **×8** | **231.4 tok/s** *(32.2/str)* | 397 ms | 190.1 tok/s *(27.9/str)* | 424 ms |
 | **×16** | — | — | **233.2 tok/s** *(15.5/str)* | 812 ms |
 
+<sub>*Note: Speculative decode throughput scales with draft acceptance rate and varies with prompt entropy — high-entropy creative/open-ended chat typically runs ~55–65 tok/s, while structured prose and code reach ~75–86+ tok/s. On low-acceptance prompts or high concurrency (`×8`), built-in MTP (`DFLASH=0`) can outperform DFlash2 because MTP uses CUDA decode graphs (`DECODE_GRAPH=1`), whereas DFlash2 disables decode graphs (`DECODE_GRAPH=0`).*</sub>
+
 ### Decode Throughput — Code (`MTP` vs. Opt-In `DFlash2`)
 
 | Concurrency | MTP Agg (/ Stream) | MTP TTFT | DFlash2 Agg (/ Stream) | DFlash2 TTFT |
