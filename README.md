@@ -219,9 +219,9 @@ Built-in support for **`sliderforthewin/Looped-Qwen4-35B-A3B`** (`~23 MB` BF16 s
 
 This repository also supports 2-node Tensor Parallelism (`--tp 2`) across two DGX Sparks (`gb10` Rank 0 + `gx10` Rank 1) over ConnectX-7 RoCE v2 without extra weight duplication on Rank 1's main model shards:
 
-- **RoCE Container Image (`Dockerfile.roce`)**: Layers `libibverbs1`, `ibverbs-providers`, and `librdmacm1` onto `tensorfold:source`, and includes the upstream `SharedKey` CUDA Graph fix in `TensorFold/zig/src/families/flashnext/cuda_prompt_windows.zig` (fixing `reads == .none` blocking `SharedKey` graph capture during TP=2 batched verify passes).
+- **RoCE Container Image (`Dockerfile.roce`)**: Layers `libibverbs1`, `ibverbs-providers`, and `librdmacm1` cleanly onto `tensorfold:source` (Recipe v1.1 with pinned `libjpeg-turbo 3.1.4.1`, `libwebp 1.6.0`, `wy3_recur_c2` guard, plus the `SharedKey` CUDA Graph fix in `TensorFold/zig/src/families/flashnext/cuda_prompt_windows.zig`).
 - **Hybrid NVMe + NFSv4.2 Storage**: Rank 1 (`gx10`) stores the 11 n-gram / PLE embedding shards (`model-00001..00011-of-00033.safetensors`, ~19.6 GiB) on local NVMe for fast random lookups, and mounts the remaining shards (`model-00012..00033`) + metadata read-only over ConnectX-7 NFSv4.2 from `gb10`. Both ranks pre-warm the n-gram tables into page cache (`TF_FLASHNEXT_TABLE_WARM=1`, `TF_FLASHNEXT_PLE_IO=mmap`) to eliminate decode-time NVMe random read stalls.
-- **Launch & Stop (`start-tp2.sh` / `stop-tp2.sh`)**: Synchronizes `TENSORFOLD_CHECKPOINT_SHA256`, shared `rank.key`, `/dev/infiniband`, and 4-channel NCCL over dual CX7 rails (`rocep1s0f1,roceP2p1s0f1`, GID index `3`). Uses built-in MTP + `--vision` on TP=2 (external DFlash2 `--drafter` remains single-GPU only via `start.sh`).
+- **Launch & Stop (`start-tp2.sh` / `stop-tp2.sh`)**: Defaults to **16-way concurrency (`TP2_PARALLEL=16`)**, synchronizes `TENSORFOLD_CHECKPOINT_SHA256`, shared `rank.key`, `/dev/infiniband`, and 4-channel NCCL over dual CX7 rails (`rocep1s0f1,roceP2p1s0f1`, GID index `3`). Uses built-in MTP + `--vision` on TP=2 (external DFlash2 `--drafter` remains single-GPU only at `PARALLEL=8` via `start.sh`).
 
 ```bash
 # Build tensorfold:source-roce and sync to worker node
@@ -242,6 +242,7 @@ DRY_RUN=1 ./start-tp2.sh
 | **Conc ×1 (256 tok)** | 85.0 tok/s | **102.6 tok/s** | **+20.7%** |
 | **Conc ×4 (256 tok/str)** | 189.7 agg *(49.2/str, 9.2K NVMe IOs)* | **254.0 agg** *(65.1/str, 1 NVMe IO)* | **+33.9%** |
 | **Conc ×8 (256 tok/str)** | 343.5 agg *(44.3/str)* | **367.5 agg** *(48.1/str)* | **+7.0%** |
+| **Conc ×16 (128 tok/str)** | — *(was 8-lane cap)* | **401.6 agg** *(26.8/str, 90–94% GPU)* | **16-way OK** |
 
 ---
 
@@ -253,7 +254,7 @@ DRY_RUN=1 ./start-tp2.sh
 ├── stop.sh                    # Stop and remove single-GPU container
 ├── start-tp2.sh               # Launch / restart TP=2 server across gb10 + gx10 over RoCE
 ├── stop-tp2.sh                # Stop and remove TP=2 containers on gb10 + gx10
-├── Dockerfile.roce            # RDMA user-space libs + SharedKey CUDA Graph fix on tensorfold:source
+├── Dockerfile.roce            # Layers libibverbs/librdmacm on tensorfold:source for RoCE TP=2
 ├── LICENSE                    # Apache License 2.0
 ├── scripts/
 │   ├── config.sh              # Default runtime flags & environment overrides
