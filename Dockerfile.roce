@@ -1,0 +1,15 @@
+FROM tensorfold:builder AS build
+COPY TensorFold/zig/src/families/flashnext/cuda_prompt_windows.zig /tensorfold/zig/src/families/flashnext/cuda_prompt_windows.zig
+WORKDIR /tensorfold
+RUN mkdir -p /tmp/fatbins && \
+    find /tensorfold/.zig-cache -name '*.fatbin' -exec cp {} /tmp/fatbins/ \; && \
+    /opt/zig/zig build -Dfatbins=/tmp/fatbins -Doptimize=fast --prefix /opt/tensorfold native
+
+FROM tensorfold:source
+USER root
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      libibverbs1 ibverbs-providers librdmacm1 && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=build /opt/tensorfold/native/bin/tensorfold-native /opt/tensorfold/native/bin/tensorfold-native
+USER ubuntu
