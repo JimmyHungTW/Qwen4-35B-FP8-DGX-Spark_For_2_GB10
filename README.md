@@ -19,6 +19,8 @@
 
 High-performance local serving, custom Blackwell CUDA kernels, DFlash2 speculative drafting, opt-in Looped recurrent depth, reproducible benchmarks, and quality verification for **`Qwen/Qwen4-35B-A3B-FP8`** (plus opt-in BF16 and `Blackfrost-AI/Cyber-Frost-35B-FP8`) on **NVIDIA DGX Spark (GB10, `sm_121`)** using **TensorFold (`flashnext`)**.
 
+> **Fork Note:** This fork is a lightweight modification of [MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark) solely to support running **TP=2** across two GB10 (DGX Spark) nodes over RoCE. Contributor: **Gemini Neon**.
+
 ---
 
 ## Highlights
@@ -276,6 +278,7 @@ DRY_RUN=1 ./start-tp2.sh
 - **[Looped-Qwen4-35B-A3B](https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B)** by **Jason Titus** (`sliderforthewin`) — for the Open-Channel v4 pure-recurrence looped-depth adapter (MIT).
 - **[keys-TF-Qwen4-35B-NVFP4-DFlash2-DGX-Spark](https://github.com/drowzeys/keys-TF-Qwen4-35B-NVFP4-DFlash2-DGX-Spark)** by **drowzeys** (Apache-2.0) & **[RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)** by **RadixArk** — for the TensorFold DFlash2 FlashNext adaptation patches and DFlash2 drafter weights.
 - **MiaAI-Lab** — DGX Spark (`sm_121`) CUDA kernel optimizations, serving recipes, benchmarks, and quality verification suite.
+- **Gemini Neon** — lightweight TP=2 RoCE adaptation for dual GB10 (DGX Spark) nodes.
 - **Upstream Inference Community** — kernel design inspiration from [vLLM](https://github.com/vllm-project/vllm), [FlashInfer](https://github.com/flashinfer-ai/flashinfer), and [ExLlamaV3](https://github.com/turboderp-org/exllamav3), as well as the third-party components listed in `TensorFold/LICENSES/`.
 
 ---
